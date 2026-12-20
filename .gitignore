@@ -1,0 +1,40 @@
+node_modules
+.next
+.env.local
+.venv
+__pycache__
+*.pyc
+
+# Node.js dependencies
+node_modules/
+
+# Next.js
+.next/
+out/
+
+# Environment variables - ALL directories
+.env
+.env.*
+!.env.example
+
+# Python
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+
+# Build files
+dist/
+build/
+
+# IDE
+.vscode/
+.idea/
+
+# Logs
+*.log
+npm-debug.log*
+
+# Operating system
+.DS_Store
+Thumbs.db
