@@ -4,10 +4,35 @@
 import { useEffect, useMemo, useState } from "react";
 import { supabase } from "@/lib/supabase";
 import { Cycle, monthlyCost, Subscription } from "@/lib/types";
-import { Bell, CalendarDays, Check, ChevronDown, CircleDollarSign, CreditCard, Loader2, LogOut, Plus, Search, Sparkles, Trash2, X } from "lucide-react";
+import {
+  Bell,
+  CalendarDays,
+  Check,
+  ChevronDown,
+  CircleDollarSign,
+  CreditCard,
+  Loader2,
+  LogOut,
+  Menu,
+  Plus,
+  Search,
+  Sparkles,
+  Trash2,
+  X
+} from "lucide-react";
 
 const CURRENCIES = ["INR", "USD", "EUR", "GBP", "CAD", "AUD", "SGD"];
-const CATEGORIES = ["Entertainment", "Music", "Productivity", "Cloud & software", "Shopping", "Fitness", "Education", "Other"];
+const CATEGORIES = [
+  "Entertainment",
+  "Music",
+  "Productivity",
+  "Cloud & software",
+  "Shopping",
+  "Fitness",
+  "Education",
+  "Other"
+];
+
 const today = new Date();
 
 const dateAfter = (days: number) => {
@@ -49,18 +74,24 @@ export default function Home() {
   const [password, setPassword] = useState("");
   const [authMode, setAuthMode] = useState<"signin" | "signup">("signin");
   const [authBusy, setAuthBusy] = useState(false);
+
   const [items, setItems] = useState<Subscription[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [query, setQuery] = useState("");
+
   const [showForm, setShowForm] = useState(false);
   const [editing, setEditing] = useState<string | null>(null);
   const [draft, setDraft] = useState<Draft>(emptyDraft());
   const [saving, setSaving] = useState(false);
+
   const [aiText, setAiText] = useState("");
   const [aiBusy, setAiBusy] = useState(false);
   const [aiDraft, setAiDraft] = useState<any>(null);
   const [showAi, setShowAi] = useState(false);
+
+  // Mobile navigation
+  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
 
   useEffect(() => {
     if (!supabase) {
@@ -187,6 +218,7 @@ export default function Home() {
     });
 
     setShowForm(true);
+    setMobileMenuOpen(false);
   }
 
   async function removeItem(id: string) {
@@ -253,6 +285,7 @@ export default function Home() {
     setShowAi(false);
     setAiDraft(null);
     setAiText("");
+    setMobileMenuOpen(false);
   }
 
   async function handleSignOut() {
@@ -263,6 +296,8 @@ export default function Home() {
     if (error) {
       setError(error.message);
     }
+
+    setMobileMenuOpen(false);
   }
 
   const filtered = useMemo(
@@ -418,10 +453,21 @@ export default function Home() {
 
   return (
     <main className="app-shell">
-      <aside className="sidebar">
-        <div className="brand">
-          <div className="logo-mark">S</div>
-          <span>SubStop</span>
+      <aside className={`sidebar ${mobileMenuOpen ? "mobile-open" : ""}`}>
+        <div className="sidebar-header">
+          <div className="brand">
+            <div className="logo-mark">S</div>
+            <span>SubStop</span>
+          </div>
+
+          <button
+            className="mobile-menu-button"
+            onClick={() => setMobileMenuOpen(v => !v)}
+            aria-label={mobileMenuOpen ? "Close menu" : "Open menu"}
+            aria-expanded={mobileMenuOpen}
+          >
+            {mobileMenuOpen ? <X size={22} /> : <Menu size={22} />}
+          </button>
         </div>
 
         <div className="side-label">WORKSPACE</div>
@@ -430,8 +476,14 @@ export default function Home() {
           <CreditCard size={17} /> My subscriptions
         </div>
 
-        <div className="side-link" onClick={() => setShowAi(true)}>
-          <Sparkles size={17} /> Smart add{" "}
+        <div
+          className="side-link"
+          onClick={() => {
+            setShowAi(true);
+            setMobileMenuOpen(false);
+          }}
+        >
+          <Sparkles size={17} /> Smart add
           <span className="new-tag">AI</span>
         </div>
 
@@ -446,7 +498,6 @@ export default function Home() {
             </div>
           </div>
 
-          {/* Fixed: safely check Supabase before signing out */}
           <button className="logout" onClick={handleSignOut}>
             <LogOut size={16} /> Sign out
           </button>
@@ -897,6 +948,7 @@ export default function Home() {
               </div>
 
               <button
+                type="button"
                 className="icon-button"
                 onClick={() => setShowAi(false)}
               >
