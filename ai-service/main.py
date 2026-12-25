@@ -13,12 +13,15 @@ load_dotenv()
 app = FastAPI(title="SubStop AI helper", version="1.0.0")
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["http://localhost:3000"],
+    allow_origins=[
+        "http://localhost:3000",
+        "https://substop-five.vercel.app",
+    ],
+    allow_origin_regex=r"https://.*\.vercel\.app",
     allow_credentials=False,
-    allow_methods=["POST", "GET"],
+    allow_methods=["GET", "POST", "OPTIONS"],
     allow_headers=["*"],
 )
-
 class ParseRequest(BaseModel):
     text: str = Field(min_length=8, max_length=6000)
 
