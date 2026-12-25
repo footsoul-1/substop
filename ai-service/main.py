@@ -285,8 +285,10 @@ def create_due_notifications(today):
         "subscriptions",
         params={
             "select": "id,user_id,name,amount,currency,billing_cycle,renewal_date",
-            "renewal_date": f"gte.{today.isoformat()}",
-            "renewal_date": f"lte.{max_date.isoformat()}",
+            "and": (
+                f"(renewal_date.gte.{today.isoformat()},"
+                f"renewal_date.lte.{max_date.isoformat()})"
+            ),
             "order": "renewal_date.asc",
         },
     )
@@ -307,7 +309,6 @@ def create_due_notifications(today):
 
     for subscription in subscriptions:
         user_id = subscription["user_id"]
-
         preference = preferences_by_user.get(user_id, {})
 
         reminder_days = preference.get("reminder_days", [7, 3, 1])
@@ -326,7 +327,10 @@ def create_due_notifications(today):
         except (TypeError, ValueError):
             reminder_days = [7, 3, 1]
 
-        renewal_date = date.fromisoformat(subscription["renewal_date"])
+        renewal_date = date.fromisoformat(
+            subscription["renewal_date"]
+        )
+
         days_until = (renewal_date - today).days
 
         if days_until not in reminder_days:
@@ -390,7 +394,6 @@ def send_pending_emails(today):
 
     sent_count = 0
     errors = []
-
     email_cache = {}
 
     for notification in pending:
