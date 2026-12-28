@@ -13,7 +13,7 @@ jobs:
         env:
           REMINDER_CRON_SECRET: ${{ secrets.REMINDER_CRON_SECRET }}
         run: |
-          curl --fail --show-error --silent \
+         curl --show-error --silent --include \
             --request POST \
             --header "Authorization: Bearer ${REMINDER_CRON_SECRET}" \
             https://substop.onrender.com/run-reminders
