@@ -18,10 +18,13 @@ import {
   Search,
   Sparkles,
   Trash2,
-  X
+  X,
+  CheckCheck,
+  RefreshCw
 } from "lucide-react";
 
 const CURRENCIES = ["INR", "USD", "EUR", "GBP", "CAD", "AUD", "SGD"];
+
 const CATEGORIES = [
   "Entertainment",
   "Music",
@@ -47,6 +50,23 @@ const money = (amount: number, currency: string) =>
     currency,
     maximumFractionDigits: 0
   }).format(amount);
+
+const formatDate = (date: string) =>
+  new Date(date + "T00:00:00").toLocaleDateString("en-IN", {
+    day: "numeric",
+    month: "short",
+    year: "numeric"
+  });
+
+type AppNotification = {
+  id: string;
+  title: string;
+  message: string;
+  reminder_days: number;
+  renewal_date: string;
+  is_read: boolean;
+  created_at: string;
+};
 
 type Draft = {
   name: string;
@@ -80,6 +100,11 @@ export default function Home() {
   const [error, setError] = useState("");
   const [query, setQuery] = useState("");
 
+  const [notifications, setNotifications] = useState<AppNotification[]>([]);
+  const [notificationsOpen, setNotificationsOpen] = useState(false);
+  const [notificationsLoading, setNotificationsLoading] = useState(false);
+  const [markingRead, setMarkingRead] = useState<string | null>(null);
+
   const [showForm, setShowForm] = useState(false);
   const [editing, setEditing] = useState<string | null>(null);
   const [draft, setDraft] = useState<Draft>(emptyDraft());
@@ -90,7 +115,6 @@ export default function Home() {
   const [aiDraft, setAiDraft] = useState<any>(null);
   const [showAi, setShowAi] = useState(false);
 
-  // Mobile navigation
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
 
   useEffect(() => {
@@ -113,8 +137,10 @@ export default function Home() {
   useEffect(() => {
     if (session?.user?.id) {
       loadItems();
+      loadNotifications();
     } else {
       setItems([]);
+      setNotifications([]);
       setLoading(false);
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -139,6 +165,55 @@ export default function Home() {
 
     setLoading(false);
   }
+
+  async function loadNotifications() {
+    if (!supabase) return;
+
+    setNotificationsLoading(true);
+
+    const { data, error } = await supabase
+      .from("notifications")
+      .select(
+        "id, title, message, reminder_days, renewal_date, is_read, created_at"
+      )
+      .order("created_at", { ascending: false })
+      .limit(30);
+
+    if (error) {
+      setError("Could not load notifications: " + error.message);
+    } else {
+      setNotifications((data || []) as AppNotification[]);
+    }
+
+    setNotificationsLoading(false);
+  }
+
+  async function markAsRead(id: string) {
+    if (!supabase) return;
+
+    setMarkingRead(id);
+
+    const { error } = await supabase
+      .from("notifications")
+      .update({ is_read: true })
+      .eq("id", id);
+
+    if (error) {
+      setError("Could not mark notification as read: " + error.message);
+    } else {
+      setNotifications(current =>
+        current.map(notification =>
+          notification.id === id
+            ? { ...notification, is_read: true }
+            : notification
+        )
+      );
+    }
+
+    setMarkingRead(null);
+  }
+
+  const unreadCount = notifications.filter(n => !n.is_read).length;
 
   async function authenticate(e: React.FormEvent) {
     e.preventDefault();
@@ -521,16 +596,295 @@ export default function Home() {
             </h1>
           </div>
 
-          <button
-            className="primary"
-            onClick={() => {
-              setDraft(emptyDraft());
-              setEditing(null);
-              setShowForm(true);
-            }}
-          >
-            <Plus size={17} /> Add subscription
-          </button>
+          <div style={{ display: "flex", alignItems: "center", gap: 12 }}>
+            <div style={{ position: "relative" }}>
+              <button
+                type="button"
+                onClick={() => {
+                  const opening = !notificationsOpen;
+                  setNotificationsOpen(opening);
+                  if (opening) loadNotifications();
+                }}
+                aria-label={`Notifications${unreadCount ? `, ${unreadCount} unread` : ""}`}
+                style={{
+                  position: "relative",
+                  width: 42,
+                  height: 42,
+                  display: "grid",
+                  placeItems: "center",
+                  border: "1px solid var(--line)",
+                  borderRadius: 10,
+                  background: notificationsOpen ? "var(--mint)" : "white",
+                  color: "var(--green)"
+                }}
+              >
+                <Bell size={19} />
+                {unreadCount > 0 && (
+                  <span
+                    style={{
+                      position: "absolute",
+                      top: -6,
+                      right: -6,
+                      minWidth: 19,
+                      height: 19,
+                      padding: "0 5px",
+                      borderRadius: 20,
+                      background: "#c84b3d",
+                      color: "white",
+                      fontSize: 10,
+                      fontWeight: 700,
+                      display: "grid",
+                      placeItems: "center",
+                      border: "2px solid white"
+                    }}
+                  >
+                    {unreadCount > 99 ? "99+" : unreadCount}
+                  </span>
+                )}
+              </button>
+
+              {notificationsOpen && (
+                <div
+                  style={{
+                    position: "absolute",
+                    top: 52,
+                    right: 0,
+                    width: "min(370px, calc(100vw - 35px))",
+                    background: "white",
+                    border: "1px solid var(--line)",
+                    borderRadius: 13,
+                    boxShadow: "0 15px 45px rgba(24,45,34,.14)",
+                    zIndex: 20,
+                    overflow: "hidden"
+                  }}
+                >
+                  <div
+                    style={{
+                      padding: "16px",
+                      display: "flex",
+                      justifyContent: "space-between",
+                      alignItems: "center",
+                      borderBottom: "1px solid var(--line)"
+                    }}
+                  >
+                    <div>
+                      <strong style={{ fontFamily: "Manrope", fontSize: 15 }}>
+                        Notifications
+                      </strong>
+                      <div style={{ fontSize: 11, color: "var(--muted)", marginTop: 3 }}>
+                        {unreadCount} unread
+                      </div>
+                    </div>
+
+                    <div style={{ display: "flex", gap: 5 }}>
+                      <button
+                        type="button"
+                        onClick={loadNotifications}
+                        title="Refresh notifications"
+                        aria-label="Refresh notifications"
+                        style={{
+                          border: 0,
+                          background: "transparent",
+                          color: "var(--muted)",
+                          padding: 6
+                        }}
+                      >
+                        <RefreshCw size={16} />
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setNotificationsOpen(false)}
+                        title="Close notifications"
+                        aria-label="Close notifications"
+                        style={{
+                          border: 0,
+                          background: "transparent",
+                          color: "var(--muted)",
+                          padding: 6
+                        }}
+                      >
+                        <X size={17} />
+                      </button>
+                    </div>
+                  </div>
+
+                  <div style={{ maxHeight: 390, overflowY: "auto" }}>
+                    {notificationsLoading ? (
+                      <div
+                        style={{
+                          padding: 30,
+                          textAlign: "center",
+                          color: "var(--muted)"
+                        }}
+                      >
+                        <Loader2 className="spin" size={22} />
+                        <p style={{ fontSize: 12 }}>Loading notifications...</p>
+                      </div>
+                    ) : notifications.length === 0 ? (
+                      <div
+                        style={{
+                          padding: "32px 20px",
+                          textAlign: "center",
+                          color: "var(--muted)"
+                        }}
+                      >
+                        <Bell size={25} />
+                        <p style={{ fontWeight: 700, color: "var(--ink)", marginBottom: 5 }}>
+                          You're all caught up!
+                        </p>
+                        <span style={{ fontSize: 11 }}>
+                          Your renewal reminders will appear here.
+                        </span>
+                      </div>
+                    ) : (
+                      notifications.map(notification => (
+                        <div
+                          key={notification.id}
+                          style={{
+                            padding: 15,
+                            borderBottom: "1px solid var(--line)",
+                            background: notification.is_read ? "white" : "#f4f9f5"
+                          }}
+                        >
+                          <div style={{ display: "flex", gap: 10 }}>
+                            <div
+                              style={{
+                                width: 32,
+                                height: 32,
+                                borderRadius: 9,
+                                background: "#eaf4ee",
+                                color: "var(--green)",
+                                display: "grid",
+                                placeItems: "center",
+                                flexShrink: 0
+                              }}
+                            >
+                              <CalendarDays size={16} />
+                            </div>
+
+                            <div style={{ minWidth: 0, flex: 1 }}>
+                              <div
+                                style={{
+                                  display: "flex",
+                                  alignItems: "flex-start",
+                                  justifyContent: "space-between",
+                                  gap: 8
+                                }}
+                              >
+                                <strong style={{ fontSize: 12, color: "var(--ink)" }}>
+                                  {notification.title}
+                                </strong>
+
+                                {!notification.is_read && (
+                                  <span
+                                    style={{
+                                      width: 7,
+                                      height: 7,
+                                      borderRadius: "50%",
+                                      background: "var(--green)",
+                                      flexShrink: 0,
+                                      marginTop: 4
+                                    }}
+                                  />
+                                )}
+                              </div>
+
+                              <p
+                                style={{
+                                  fontSize: 11,
+                                  color: "var(--muted)",
+                                  lineHeight: 1.5,
+                                  margin: "5px 0"
+                                }}
+                              >
+                                {notification.message}
+                              </p>
+
+                              <div
+                                style={{
+                                  fontSize: 10,
+                                  color: "#94a098"
+                                }}
+                              >
+                                {notification.reminder_days}-day reminder
+                                {" · "}
+                                Renewal: {formatDate(notification.renewal_date)}
+                              </div>
+
+                              {!notification.is_read && (
+                                <button
+                                  type="button"
+                                  disabled={markingRead === notification.id}
+                                  onClick={() => markAsRead(notification.id)}
+                                  style={{
+                                    marginTop: 9,
+                                    display: "inline-flex",
+                                    alignItems: "center",
+                                    gap: 5,
+                                    border: 0,
+                                    background: "transparent",
+                                    color: "var(--green)",
+                                    fontSize: 11,
+                                    fontWeight: 700,
+                                    padding: 0,
+                                    cursor: "pointer"
+                                  }}
+                                >
+                                  {markingRead === notification.id ? (
+                                    <Loader2 className="spin" size={13} />
+                                  ) : (
+                                    <CheckCheck size={13} />
+                                  )}
+                                  Mark as read
+                                </button>
+                              )}
+
+                              {notification.is_read && (
+                                <span
+                                  style={{
+                                    display: "inline-flex",
+                                    alignItems: "center",
+                                    gap: 4,
+                                    marginTop: 8,
+                                    fontSize: 10,
+                                    color: "#84928a"
+                                  }}
+                                >
+                                  <Check size={12} /> Read
+                                </span>
+                              )}
+                            </div>
+                          </div>
+                        </div>
+                      ))
+                    )}
+                  </div>
+
+                  <div
+                    style={{
+                      padding: "10px 15px",
+                      background: "#fbfcfb",
+                      fontSize: 10,
+                      color: "var(--muted)"
+                    }}
+                  >
+                    Showing your latest 30 notifications.
+                  </div>
+                </div>
+              )}
+            </div>
+
+            <button
+              className="primary"
+              onClick={() => {
+                setDraft(emptyDraft());
+                setEditing(null);
+                setShowForm(true);
+              }}
+            >
+              <Plus size={17} /> Add subscription
+            </button>
+          </div>
         </header>
 
         <div className="content">
@@ -543,8 +897,13 @@ export default function Home() {
             </div>
           )}
 
-          <div className="stats-grid">
-            <div className="stat-card main-stat">
+          <div
+            className="stats-grid"
+            style={{
+              gridTemplateColumns: "repeat(2, minmax(0, 1fr))"
+            }}
+          >
+            <div className="stat-card">
               <div className="stat-top">
                 <span>MONTHLY COMMITMENT</span>
                 <div className="stat-icon">
@@ -573,23 +932,6 @@ export default function Home() {
               </div>
               <p>Services you’re tracking</p>
             </div>
-
-            <div className="stat-card">
-              <div className="stat-top">
-                <span>RENEWING IN 7 DAYS</span>
-                <div className="stat-icon amber">
-                  <Bell size={18} />
-                </div>
-              </div>
-              <div className="stat-value">
-                {upcoming.length.toString().padStart(2, "0")}
-              </div>
-              <p>
-                {upcoming.length
-                  ? "Worth a quick review"
-                  : "You’re all clear for now"}
-              </p>
-            </div>
           </div>
 
           <div className="section-heading">
@@ -613,14 +955,7 @@ export default function Home() {
                   </div>
                   <div className="upcoming-info">
                     <b>{s.name}</b>
-                    <small>
-                      {new Date(
-                        s.renewal_date + "T00:00:00"
-                      ).toLocaleDateString("en-IN", {
-                        day: "numeric",
-                        month: "short"
-                      })}
-                    </small>
+                    <small>{formatDate(s.renewal_date)}</small>
                   </div>
                   <strong>{money(s.amount, s.currency)}</strong>
                 </div>
@@ -708,13 +1043,7 @@ export default function Home() {
 
                       <td>
                         <span className="date-cell">
-                          {new Date(
-                            s.renewal_date + "T00:00:00"
-                          ).toLocaleDateString("en-IN", {
-                            day: "numeric",
-                            month: "short",
-                            year: "numeric"
-                          })}
+                          {formatDate(s.renewal_date)}
                         </span>
                       </td>
 
